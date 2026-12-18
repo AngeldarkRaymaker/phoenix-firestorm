@@ -478,7 +478,7 @@
 <!-- The layout is a vertical stack of 3 rows, and each row a horizontal stack of panels -->
 	<layout_stack
 	 follows="top|left|right"
-	 height="435"
+	 height="526"
 	 layout="topleft"
 	 left="3"
 	 border_size="-4"
@@ -2427,16 +2427,23 @@
 					<button.commit_callback
 					 function="Poser.TogglePosingSelectedBones"/>
 				</button>
-				<panel
-				 follows="left|top|bottom"
-				 height="22"
-				 background_visible="false"
+				<button
+				 follows="left|top"
+				 height="21"
+				 is_toggle="true"
 				 layout="topleft"
-				 mouse_opaque="false"
-				 left_pad="0"
+				 label="Animation"
+				 image_hover_unselected="Toolbar_Middle_Over"
+				 image_selected="Toolbar_Middle_Selected"
+				 image_unselected="Toolbar_Middle_Off"
+				 name="toggleAnimationPanel"
+				 left_pad="1"
 				 top_delta="0"
-				 name="button_spacer_panel"
-				 width="82"/>
+				 tool_tip="Show the keyframe timelines"
+				 width="80" >
+					<button.commit_callback
+					 function="Poser.ToggleAnimationPanel"/>
+				</button>
 				<button
 				 follows="left|top"
 				 height="21"
@@ -2532,21 +2539,479 @@
 		<layout_panel
 		 follows="top|left|right"
 		 layout="topleft"
-		 height="99"
+		 height="200"
 		 auto_resize="false"
-		 name="advanced_controls_layout"
-		 width="600">
+		 name="animation_controls_layout"
+		 width="700">
 			<panel
-			 follows="top|left|right"
-			 height="99"
+			 follows="top|left"
+			 height="200"
 			 left="0"
-			 layout="all"
-			 enabled="false"
+			 top="0"
+			 layout="topleft"
 			 background_visible="false"
 			 mouse_opaque="false"
 			 visible="false"
-			 name="advanced_parent_panel"
-			 width="555">
+			 name="animation_panel"
+			 width="444">
+				<!-- Playhead and time scale are shared by every tab; they line up with the timelines below -->
+				<text
+				 follows="left|top"
+				 height="14"
+				 layout="topleft"
+				 left="88"
+				 top="4"
+				 name="anim_start_time_label"
+				 width="60">
+					0.0s
+				</text>
+				<text
+				 follows="left|top"
+				 height="14"
+				 layout="topleft"
+				 halign="right"
+				 left="377"
+				 top_delta="0"
+				 name="anim_end_time_label"
+				 width="60">
+					10.0s
+				</text>
+				<multi_slider
+				 decimal_digits="2"
+				 draw_track="false"
+				 follows="left|top"
+				 height="10"
+				 increment="0.01"
+				 initial_value="0"
+				 layout="topleft"
+				 left="88"
+				 top="19"
+				 max_sliders="1"
+				 min_val="0"
+				 max_val="10"
+				 name="anim_playhead"
+				 show_text="false"
+				 use_triangle="true"
+				 width="349">
+					<multi_slider.slider value="0"/>
+				</multi_slider>
+				<tab_container
+				 follows="left|top"
+				 halign="center"
+				 height="124"
+				 layout="topleft"
+				 left="0"
+				 top="31"
+				 name="anim_tracks_tabs"
+				 tab_height="20"
+				 tab_width="80"
+				 tab_position="left"
+				 width="444">
+					<panel
+					 follows="all"
+					 label="Animation"
+					 layout="topleft"
+					 name="anim_overview_panel"
+					 height="124"
+					 width="361">
+						<multi_slider
+						 decimal_digits="2"
+						 enabled="false"
+						 follows="left|top"
+						 height="12"
+						 increment="0.01"
+						 initial_value="0"
+						 layout="topleft"
+						 left="6"
+						 top="6"
+						 max_sliders="60"
+						 min_val="0"
+						 max_val="10"
+						 name="anim_all_keys"
+						 show_text="false"
+						 tool_tip="Keyframes of every group (view only)"
+						 width="349">
+						</multi_slider>
+						<text
+						 follows="left|top"
+						 height="16"
+						 layout="topleft"
+						 left="6"
+						 top_pad="12"
+						 name="anim_length_label"
+						 width="66">
+							Length (s):
+						</text>
+						<spinner
+						 decimal_digits="2"
+						 follows="left|top"
+						 height="20"
+						 increment="0.5"
+						 initial_value="10"
+						 layout="topleft"
+						 left_pad="0"
+						 top_delta="-2"
+						 max_val="60"
+						 min_val="0.1"
+						 name="anim_length_spinner"
+						 tool_tip="Length of the animation in seconds (Second Life allows up to 60)"
+						 width="64" />
+						<text
+						 follows="left|top"
+						 height="16"
+						 layout="topleft"
+						 left_pad="20"
+						 top_delta="2"
+						 name="anim_fps_label"
+						 width="34">
+							FPS:
+						</text>
+						<spinner
+						 decimal_digits="0"
+						 follows="left|top"
+						 height="20"
+						 increment="1"
+						 initial_value="30"
+						 layout="topleft"
+						 left_pad="0"
+						 top_delta="-2"
+						 max_val="60"
+						 min_val="1"
+						 name="anim_fps_spinner"
+						 tool_tip="Frames per second used when exporting"
+						 width="52" />
+						<check_box
+						 follows="left|top"
+						 height="16"
+						 label="Loop"
+						 layout="topleft"
+						 left="6"
+						 top_pad="10"
+						 name="anim_loop_checkbox"
+						 width="60" />
+						<text
+						 follows="left|top"
+						 height="16"
+						 layout="topleft"
+						 left_pad="6"
+						 top_delta="0"
+						 name="anim_loop_in_label"
+						 width="20">
+							In:
+						</text>
+						<spinner
+						 decimal_digits="2"
+						 follows="left|top"
+						 height="20"
+						 increment="0.1"
+						 initial_value="0"
+						 layout="topleft"
+						 left_pad="0"
+						 top_delta="-2"
+						 max_val="60"
+						 min_val="0"
+						 name="anim_loop_in_spinner"
+						 tool_tip="Loop start, in seconds"
+						 width="64" />
+						<text
+						 follows="left|top"
+						 height="16"
+						 layout="topleft"
+						 left_pad="10"
+						 top_delta="2"
+						 name="anim_loop_out_label"
+						 width="30">
+							Out:
+						</text>
+						<spinner
+						 decimal_digits="2"
+						 follows="left|top"
+						 height="20"
+						 increment="0.1"
+						 initial_value="10"
+						 layout="topleft"
+						 left_pad="0"
+						 top_delta="-2"
+						 max_val="60"
+						 min_val="0"
+						 name="anim_loop_out_spinner"
+						 tool_tip="Loop end, in seconds"
+						 width="64" />
+						<button
+						 follows="left|top"
+						 height="21"
+						 label="New"
+						 layout="topleft"
+						 left="6"
+						 top_pad="8"
+						 name="anim_new_button"
+						 tool_tip="Start a new animation"
+						 width="80" />
+					</panel>
+					<panel
+					 follows="all"
+					 label="Body"
+					 layout="topleft"
+					 name="anim_track_body"
+					 filename="panel_fs_poser_anim_track.xml" />
+					<panel
+					 follows="all"
+					 label="Face"
+					 layout="topleft"
+					 name="anim_track_face"
+					 filename="panel_fs_poser_anim_track.xml" />
+					<panel
+					 follows="all"
+					 label="Hands"
+					 layout="topleft"
+					 name="anim_track_hands"
+					 filename="panel_fs_poser_anim_track.xml" />
+					<panel
+					 follows="all"
+					 label="Misc"
+					 layout="topleft"
+					 name="anim_track_misc"
+					 filename="panel_fs_poser_anim_track.xml" />
+				</tab_container>
+				<button
+				 follows="left|top"
+				 height="21"
+				 image_overlay="AddItem_Off"
+				 image_overlay_alignment="center"
+				 image_hover_unselected="Toolbar_Middle_Over"
+				 image_selected="Toolbar_Middle_Selected"
+				 image_unselected="Toolbar_Middle_Off"
+				 layout="topleft"
+				 left="2"
+				 top_pad="3"
+				 name="anim_group_add_button"
+				 tool_tip="New bone group"
+				 enabled="false"
+				 width="24" />
+				<button
+				 follows="left|top"
+				 height="21"
+				 image_overlay="MinusItem_Off"
+				 image_overlay_alignment="center"
+				 image_hover_unselected="Toolbar_Middle_Over"
+				 image_selected="Toolbar_Middle_Selected"
+				 image_unselected="Toolbar_Middle_Off"
+				 layout="topleft"
+				 left_pad="2"
+				 top_delta="0"
+				 name="anim_group_delete_button"
+				 tool_tip="Delete this bone group"
+				 enabled="false"
+				 width="24" />
+				<button
+				 follows="left|top"
+				 height="21"
+				 image_overlay="Edit_Wrench"
+				 image_overlay_alignment="center"
+				 image_hover_unselected="Toolbar_Middle_Over"
+				 image_selected="Toolbar_Middle_Selected"
+				 image_unselected="Toolbar_Middle_Off"
+				 layout="topleft"
+				 left_pad="2"
+				 top_delta="0"
+				 name="anim_group_edit_button"
+				 tool_tip="Rename this group or change its bones"
+				 enabled="false"
+				 width="24" />
+				<button
+				 follows="left|top"
+				 height="21"
+				 image_overlay="SkipBackward_Off"
+				 image_overlay_alignment="center"
+				 image_hover_unselected="Toolbar_Middle_Over"
+				 image_selected="Toolbar_Middle_Selected"
+				 image_unselected="Toolbar_Middle_Off"
+				 layout="topleft"
+				 left="212"
+				 top_delta="0"
+				 name="anim_to_start_button"
+				 tool_tip="Go to the start"
+				 width="30" />
+				<button
+				 follows="left|top"
+				 height="21"
+				 label="Play"
+				 image_overlay="Play_Off"
+				 image_overlay_alignment="left"
+				 image_hover_unselected="Toolbar_Middle_Over"
+				 image_selected="Toolbar_Middle_Selected"
+				 image_unselected="Toolbar_Middle_Off"
+				 layout="topleft"
+				 left_pad="2"
+				 top_delta="0"
+				 name="anim_play_button"
+				 tool_tip="Play the animation"
+				 width="62" />
+				<button
+				 follows="left|top"
+				 height="21"
+				 label="Stop"
+				 image_overlay="Stop_Off"
+				 image_overlay_alignment="left"
+				 image_hover_unselected="Toolbar_Middle_Over"
+				 image_selected="Toolbar_Middle_Selected"
+				 image_unselected="Toolbar_Middle_Off"
+				 layout="topleft"
+				 left_pad="2"
+				 top_delta="0"
+				 name="anim_stop_button"
+				 tool_tip="Stop playback"
+				 width="62" />
+				<button
+				 follows="left|top"
+				 height="21"
+				 image_overlay="SkipForward_Off"
+				 image_overlay_alignment="center"
+				 image_hover_unselected="Toolbar_Middle_Over"
+				 image_selected="Toolbar_Middle_Selected"
+				 image_unselected="Toolbar_Middle_Off"
+				 layout="topleft"
+				 left_pad="2"
+				 top_delta="0"
+				 name="anim_to_end_button"
+				 tool_tip="Go to the end"
+				 width="30" />
+				<text
+				 follows="left|top"
+				 height="14"
+				 layout="topleft"
+				 left="4"
+				 top="183"
+				 font="SansSerifSmall"
+				 name="anim_status_text"
+				 width="436">
+				</text>
+			</panel>
+			<!-- Sits under the Poses pane; shown only while that and the timelines are both open -->
+			<panel
+			 follows="top|left"
+			 height="184"
+			 left="446"
+			 top="0"
+			 layout="topleft"
+			 background_visible="false"
+			 mouse_opaque="false"
+			 visible="false"
+			 name="animation_export_panel"
+			 width="273">
+				<text
+				 follows="left|top"
+				 height="16"
+				 layout="topleft"
+				 left="4"
+				 top="4"
+				 name="anim_export_title"
+				 width="200">
+					Animation export
+				</text>
+				<text
+				 follows="left|top"
+				 height="16"
+				 layout="topleft"
+				 left="4"
+				 top_pad="5"
+				 name="anim_format_label"
+				 width="52">
+					Format:
+				</text>
+				<combo_box
+				 follows="left|top"
+				 height="20"
+				 layout="topleft"
+				 left_pad="0"
+				 top_delta="-2"
+				 name="anim_export_format_combo"
+				 width="80">
+					<combo_box.item label="BVH" name="bvh" value="bvh"/>
+					<combo_box.item label=".anim" name="anim" value="anim"/>
+				</combo_box>
+				<text
+				 follows="left|top"
+				 height="16"
+				 layout="topleft"
+				 left_pad="12"
+				 top_delta="2"
+				 name="anim_priority_label"
+				 width="56">
+					Priority:
+				</text>
+				<spinner
+				 decimal_digits="0"
+				 follows="left|top"
+				 height="20"
+				 increment="1"
+				 initial_value="4"
+				 layout="topleft"
+				 left_pad="0"
+				 top_delta="-2"
+				 max_val="6"
+				 min_val="0"
+				 name="anim_priority_spinner"
+				 tool_tip="Animation priority, 0 to 6"
+				 width="52" />
+				<text
+				 follows="left|top"
+				 height="16"
+				 layout="topleft"
+				 left="4"
+				 top_pad="5"
+				 name="anim_ease_in_label"
+				 width="52">
+					Ease in:
+				</text>
+				<spinner
+				 decimal_digits="2"
+				 follows="left|top"
+				 height="20"
+				 increment="0.1"
+				 initial_value="0.8"
+				 layout="topleft"
+				 left_pad="0"
+				 top_delta="-2"
+				 max_val="10"
+				 min_val="0"
+				 name="anim_ease_in_spinner"
+				 tool_tip="Seconds to blend into the animation"
+				 width="64" />
+				<text
+				 follows="left|top"
+				 height="16"
+				 layout="topleft"
+				 left_pad="28"
+				 top_delta="2"
+				 name="anim_ease_out_label"
+				 width="56">
+					Ease out:
+				</text>
+				<spinner
+				 decimal_digits="2"
+				 follows="left|top"
+				 height="20"
+				 increment="0.1"
+				 initial_value="0.8"
+				 layout="topleft"
+				 left_pad="0"
+				 top_delta="-2"
+				 max_val="10"
+				 min_val="0"
+				 name="anim_ease_out_spinner"
+				 tool_tip="Seconds to blend out of the animation"
+				 width="64" />
+				<button
+				 follows="left|top"
+				 height="21"
+				 label="Export Animation..."
+				 layout="topleft"
+				 left="4"
+				 top_pad="5"
+				 name="anim_export_button"
+				 tool_tip="Saves into your poses folder under the name typed above. Upload it with Build &gt; Upload &gt; Animation."
+				 width="265" />
 			</panel>
 		</layout_panel>
 	</layout_stack>

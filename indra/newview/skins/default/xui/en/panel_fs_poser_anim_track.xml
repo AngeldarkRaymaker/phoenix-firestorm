@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<!-- One keyframe track of the poser animation panel. Each bone-group tab loads a copy. -->
+<panel
+ follows="all"
+ layout="topleft"
+ name="anim_track_panel"
+ height="128"
+ width="361">
+	<multi_slider
+	 decimal_digits="2"
+	 follows="left|top"
+	 height="12"
+	 increment="0.01"
+	 initial_value="0"
+	 layout="topleft"
+	 left="6"
+	 top="6"
+	 max_sliders="60"
+	 min_val="0"
+	 max_val="10"
+	 overlap_threshold="0.02"
+	 name="anim_track_keys"
+	 show_text="false"
+	 tool_tip="Each dot is a keyframe for this group of bones. Drag to change its time."
+	 width="349">
+	</multi_slider>
+	<text
+	 follows="left|top"
+	 height="16"
+	 layout="topleft"
+	 left="6"
+	 top_pad="14"
+	 name="anim_key_time_label"
+	 width="62">
+		Key time:
+	</text>
+	<spinner
+	 decimal_digits="2"
+	 follows="left|top"
+	 height="20"
+	 increment="0.1"
+	 initial_value="0"
+	 layout="topleft"
+	 left_pad="0"
+	 top_delta="-2"
+	 max_val="60"
+	 min_val="0"
+	 name="anim_key_time_spinner"
+	 tool_tip="Time of the selected keyframe, in seconds"
+	 width="64" />
+	<button
+	 follows="left|top"
+	 height="21"
+	 label="Add"
+	 image_overlay="AddItem_Off"
+	 image_overlay_alignment="left"
+	 image_hover_unselected="Toolbar_Middle_Over"
+	 image_selected="Toolbar_Middle_Selected"
+	 image_unselected="Toolbar_Middle_Off"
+	 layout="topleft"
+	 left="6"
+	 top_pad="10"
+	 name="anim_add_key_button"
+	 tool_tip="Add a keyframe for this group at the playhead"
+	 width="84" />
+	<button
+	 follows="left|top"
+	 height="21"
+	 label="Clone"
+	 image_overlay="Copy"
+	 image_overlay_alignment="left"
+	 image_hover_unselected="Toolbar_Middle_Over"
+	 image_selected="Toolbar_Middle_Selected"
+	 image_unselected="Toolbar_Middle_Off"
+	 layout="topleft"
+	 left_pad="3"
+	 top_delta="0"
+	 name="anim_clone_key_button"
+	 tool_tip="Copy the selected keyframe to the playhead"
+	 width="84" />
+	<button
+	 follows="left|top"
+	 height="21"
+	 label="Update"
+	 image_overlay="Refresh_Off"
+	 image_overlay_alignment="left"
+	 image_hover_unselected="Toolbar_Middle_Over"
+	 image_selected="Toolbar_Middle_Selected"
+	 image_unselected="Toolbar_Middle_Off"
+	 layout="topleft"
+	 left_pad="3"
+	 top_delta="0"
+	 name="anim_update_key_button"
+	 tool_tip="Replace the selected keyframe with the current pose"
+	 width="84" />
+	<button
+	 follows="left|top"
+	 height="21"
+	 label="Delete"
+	 image_overlay="TrashItem_Off"
+	 image_overlay_alignment="left"
+	 image_hover_unselected="Toolbar_Middle_Over"
+	 image_selected="Toolbar_Middle_Selected"
+	 image_unselected="Toolbar_Middle_Off"
+	 layout="topleft"
+	 left_pad="3"
+	 top_delta="0"
+	 name="anim_delete_key_button"
+	 tool_tip="Delete the selected keyframe"
+	 width="84" />
+</panel>

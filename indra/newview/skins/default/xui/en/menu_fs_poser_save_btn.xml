@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<toggleable_menu
+ layout="topleft"
+ name="Save">
+    <menu_item_call
+     label="Save Pose"
+     tool_tip="Saves the pose as it is now, without the animation. To keep a key as a pose, step to that key first."
+     layout="topleft"
+     name="save_pose_only">
+        <on_click function="Poser.SaveMenu" parameter="pose"/>
+    </menu_item_call>
+    <menu_item_call
+     label="Save Animation"
+     tool_tip="Saves the pose as it is now, and the whole animation, so that you can carry on later"
+     layout="topleft"
+     name="save_pose_and_animation">
+        <on_click function="Poser.SaveMenu" parameter="animation"/>
+    </menu_item_call>
+</toggleable_menu>

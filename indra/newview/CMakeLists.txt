@@ -179,6 +179,10 @@ set(viewer_SOURCE_FILES
     fsparticipantlist.cpp
     fspose.cpp
     fsposehistory.cpp
+    fsposeranimation.cpp
+    fsposeranimationexport.cpp
+    fsposeranimationpanel.cpp
+    fsposeranimationplayer.cpp
     fsposeranimator.cpp
     fsposestate.cpp
     fsposingmotion.cpp
@@ -1061,6 +1065,10 @@ set(viewer_HEADER_FILES
     fsparticipantlist.h
     fspose.h
     fsposehistory.h
+    fsposeranimation.h
+    fsposeranimationexport.h
+    fsposeranimationpanel.h
+    fsposeranimationplayer.h
     fsposeranimator.h
 	fsposestate.h
     fsposingmotion.h

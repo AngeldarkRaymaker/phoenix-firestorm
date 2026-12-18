@@ -25,6 +25,7 @@
  */
 
 #include "fsfloaterposer.h"
+#include "fsposeranimationpanel.h"
 #include "fsposeranimator.h"
 #include "fsvirtualtrackpad.h"
 #include "glm/mat4x4.hpp"
@@ -38,6 +39,7 @@
 #include "lldiriterator.h"
 #include "llinventoryfunctions.h"
 #include "llloadingindicator.h"
+#include "llmenugl.h"
 #include "llmutelist.h"
 #include "llnotificationsutil.h"
 #include "llscrolllistctrl.h"
@@ -45,8 +47,10 @@
 #include "llsliderctrl.h"
 #include "llstring.h"
 #include "lltabcontainer.h"
+#include "lltoggleablemenu.h"
 #include "lltoolcomp.h"
 #include "llviewercontrol.h"
+#include "llviewermenu.h"
 #include "llviewerwindow.h"
 #include "llvoavatarself.h"
 #include "llwindow.h"
@@ -79,6 +83,8 @@ constexpr std::string_view POSER_SAVEEXTERNALFORMAT_SAVE_KEY   = "FSPoserSaveExt
 constexpr std::string_view POSER_SAVECONFIRMREQUIRED_SAVE_KEY  = "FSPoserOnSaveConfirmOverwrite";
 constexpr std::string_view POSER_UNLOCKPELVISINBVH_SAVE_KEY    = "FSPoserPelvisUnlockedForBvhSave";
 constexpr std::string_view POSER_SHOWBONEHIGHLIGHTS_SAVE_KEY   = "FSManipShowJointMarkers";
+/// The key under which a pose file holds the animation made alongside the pose (a pose file's other keys are bones and settings).
+constexpr char             POSER_ANIMATION_PROJECT_KEY[]       = "Poser_Animation_Keyframe_Project";
 constexpr char             ICON_SAVE_OK[]                      = "icon_rotation_is_own_work";
 constexpr char             ICON_SAVE_FAILED[]                  = "icon_save_failed_button";
 
@@ -96,6 +102,7 @@ FSFloaterPoser::FSFloaterPoser(const LLSD& key) : LLFloater(key)
     mCommitCallbackRegistrar.add("Poser.RefreshAvatars", [this](LLUICtrl*, const LLSD&) { onAvatarsRefresh(); });
     mCommitCallbackRegistrar.add("Poser.StartStopAnimating", [this](LLUICtrl*, const LLSD&) { onPoseStartStop(); });
     mCommitCallbackRegistrar.add("Poser.ToggleLoadSavePanel", [this](LLUICtrl*, const LLSD&) { onToggleLoadSavePanel(); });
+    mCommitCallbackRegistrar.add("Poser.ToggleAnimationPanel", [this](LLUICtrl*, const LLSD&) { onToggleAnimationPanel(); });
     mCommitCallbackRegistrar.add("Poser.ToggleVisualManipulators", [this](LLUICtrl*, const LLSD&) { onToggleVisualManipulators(); });
     mCommitCallbackRegistrar.add("Poser.ToggleRotationFrame", [this](LLUICtrl* button, const LLSD&) { onToggleRotationFrameButton(button); });
     mCommitCallbackRegistrar.add("Poser.ScrollListJointClick", [this](LLUICtrl*, const LLSD&) { onJointTabSelect(); });
@@ -115,6 +122,7 @@ FSFloaterPoser::FSFloaterPoser(const LLSD& key) : LLFloater(key)
     mCommitCallbackRegistrar.add("Poser.ResetJoint", [this](LLUICtrl*, const LLSD& data) { onResetJoint(data); });
 
     mCommitCallbackRegistrar.add("Poser.Save", [this](LLUICtrl*, const LLSD&) { onClickPoseSave(); });
+    mCommitCallbackRegistrar.add("Poser.SaveMenu", [this](LLUICtrl*, const LLSD& data) { requestPoseSave(data.asString() == "animation"); });
     mCommitCallbackRegistrar.add("Pose.Menu", [this](LLUICtrl*, const LLSD& data) { onPoseMenuAction(data); });
     mCommitCallbackRegistrar.add("Poser.BrowseCache", [this](LLUICtrl*, const LLSD&) { onClickBrowsePoseCache(); });
     mCommitCallbackRegistrar.add("Poser.LoadLeftHand", [this](LLUICtrl*, const LLSD&) { onClickLoadLeftHandPose(); });
@@ -211,6 +219,28 @@ bool FSFloaterPoser::postBuild()
     mAdvScaleZSlider = getChild<LLSliderCtrl>("Advanced_Scale_Z");
 
     mPosesLoadSavePnl = getChild<LLPanel>("poses_loadSave");
+    mAnimationPnl = getChild<LLPanel>("animation_panel");
+    mAnimationExportPnl = getChild<LLPanel>("animation_export_panel");
+
+    FSPoserAnimationPanel::Host animationHost;
+    animationHost.getTargetAvatar = [this]() -> LLVOAvatar*
+    {
+        LLVOAvatar* avatar = getUiSelectedAvatar();
+        return avatar && havePermissionToAnimateAvatar(avatar) && mPoserAnimator.isPosingAvatar(avatar) ? avatar : nullptr;
+    };
+    animationHost.isSavingToBvh = [this]() { return getSavingToBvh(); };
+    animationHost.getExportName = [this]() { return mPoseSaveNameEditor->getValue().asString(); };
+    animationHost.getExportPath = [this](const std::string& name, const std::string& extension)
+    {
+        createUserPoseDirectoryIfNeeded();
+        return gDirUtilp->getExpandedFilename(LL_PATH_USER_SETTINGS, POSE_SAVE_SUBDIRECTORY, name + extension);
+    };
+    animationHost.writeBvh = [this](const std::string& path, LLVOAvatar* avatar, const FSPoseAnimation& animation)
+    {
+        return writeAnimationAsBvh(path, avatar, animation);
+    };
+    mAnimationPanelUi = std::make_unique<FSPoserAnimationPanel>(mAnimationPnl, mAnimationExportPnl, mPoserAnimator, std::move(animationHost));
+    mToggleAnimationPanelBtn = getChild<LLButton>("toggleAnimationPanel");
     mStartStopPosingBtn = getChild<LLButton>("start_stop_posing_button");
     mToggleLoadSavePanelBtn = getChild<LLButton>("toggleLoadSavePanel");
     mBrowserFolderBtn = getChild<LLButton>("open_poseDir_button");
@@ -284,6 +314,8 @@ bool FSFloaterPoser::postBuild()
 
     mBtnJointRotate = getChild<LLButton>("button_joint_rotate_tool");
 
+    updateAnimationAvailability();
+
     return true;
 }
 
@@ -296,6 +328,7 @@ void FSFloaterPoser::onOpen(const LLSD& key)
     refreshPoseScroll(mHandPresetsScrollList, POSE_PRESETS_HANDS_SUBDIRECTORY);
     refreshPoseScroll(mFacePresetsScrollList, POSE_PRESETS_FACE_SUBDIRECTORY);
     startPosingSelf();
+    updateAnimationAvailability(); // the setting may have changed while we were closed
 
     enableVisualManipulators();
     LLFloater::onOpen(key);
@@ -314,6 +347,9 @@ void FSFloaterPoser::onFocusLost()
 
 void FSFloaterPoser::draw()
 {
+    if (mAnimationPanelUi && mAnimationPnl->getVisible())
+        mAnimationPanelUi->update();
+
     LLFloater::draw();
 
     drawOnHoverJointHint();
@@ -477,6 +513,17 @@ void FSFloaterPoser::onClose(bool app_quitting)
         stopPosingAllAvatars();
     }
 
+    if (mAnimationPanelUi)
+        mAnimationPanelUi->stopPlayback();
+
+    // Collapse before closing so the saved position is that of the small floater
+    if (mAnimationPnl->getVisible() && !isMinimized())
+    {
+        mToggleAnimationPanelBtn->setToggleState(false);
+        onToggleAnimationPanel();
+        storeRectControl();
+    }
+
     disableVisualManipulators();
     delete mLoadPoseTimer;
     LLFloater::onClose(app_quitting);
@@ -571,12 +618,12 @@ void FSFloaterPoser::onPoseFileSelect()
         mLoadPosesBtn->setLabel(tryGetString("LoadPoseLabel"));
 }
 
-void FSFloaterPoser::doPoseSave(LLVOAvatar* avatar, const std::string& filename)
+void FSFloaterPoser::doPoseSave(LLVOAvatar* avatar, const std::string& filename, bool includeAnimation)
 {
     if (!avatar)
         return;
 
-    bool successfulSave = savePoseToXml(avatar, filename);
+    bool successfulSave = savePoseToXml(avatar, filename, includeAnimation);
     if (successfulSave)
     {
         refreshPoseScroll(mPosesScrollList);
@@ -595,6 +642,33 @@ void FSFloaterPoser::doPoseSave(LLVOAvatar* avatar, const std::string& filename)
 }
 
 void FSFloaterPoser::onClickPoseSave()
+{
+    // with an animation to save, the button asks whether to save the pose alone, or the pose with its animation
+    if (!mAnimationPanelUi || !mAnimationPanelUi->hasKeys())
+    {
+        requestPoseSave(false);
+        return;
+    }
+
+    LLMenuGL* menu = dynamic_cast<LLMenuGL*>(mSaveMenuHandle.get());
+    if (!menu)
+    {
+        menu = LLUICtrlFactory::getInstance()->createFromFile<LLToggleableMenu>("menu_fs_poser_save_btn.xml", gMenuHolder, LLViewerMenuHolderGL::child_registry_t::instance());
+        if (!menu)
+        {
+            requestPoseSave(true); // no menu to ask with: keep the work rather than lose it
+            return;
+        }
+
+        mSaveMenuHandle = menu->getHandle();
+    }
+
+    S32 x = 0, y = 0;
+    mSavePosesBtn->localPointToOtherView(0, 0, &x, &y, this);
+    LLMenuGL::showPopup(this, menu, x, y);
+}
+
+void FSFloaterPoser::requestPoseSave(bool includeAnimation)
 {
     std::string filename = mPoseSaveNameEditor->getValue().asString();
     if (filename.empty())
@@ -620,7 +694,7 @@ void FSFloaterPoser::onClickPoseSave()
     if (!prompt || !exists)
     {
         // new file or no overwrite guard
-        doPoseSave(avatar, filename);
+        doPoseSave(avatar, filename, includeAnimation);
     }
     else
     {
@@ -629,12 +703,12 @@ void FSFloaterPoser::onClickPoseSave()
         args["POSE_NAME"] = filename;
        
         LLNotificationsUtil::add("ConfirmPoserOverwrite", args, LLSD(), // no payload
-            [this, avatar, filename](const LLSD& notification, const LLSD& response)
+            [this, avatar, filename, includeAnimation](const LLSD& notification, const LLSD& response)
             {
                 if (LLNotificationsUtil::getSelectedOption(notification, response) == 0)
                 {
                     // user clicked “Yes”
-                    doPoseSave(avatar, filename);
+                    doPoseSave(avatar, filename, includeAnimation);
                 }
                 // else do nothing (cancel)
             });
@@ -711,7 +785,7 @@ void FSFloaterPoser::createUserPoseDirectoryIfNeeded()
     }
 }
 
-bool FSFloaterPoser::savePoseToXml(LLVOAvatar* avatar, const std::string& poseFileName)
+bool FSFloaterPoser::savePoseToXml(LLVOAvatar* avatar, const std::string& poseFileName, bool includeAnimation)
 {
     if (poseFileName.empty())
         return false;
@@ -725,7 +799,7 @@ bool FSFloaterPoser::savePoseToXml(LLVOAvatar* avatar, const std::string& poseFi
     {
         bool savingDiff = !mPoserAnimator.allBaseRotationsAreZero(avatar);
         LLSD record;
-        record["version"]["value"] = (S32)8;
+        record["version"]["value"] = (S32)9; // 9: may hold the animation made alongside the pose
         record["startFromTeePose"]["value"] = !savingDiff;
 
         if (savingDiff)
@@ -764,6 +838,10 @@ bool FSFloaterPoser::savePoseToXml(LLVOAvatar* avatar, const std::string& poseFi
             record[bone_name]["scale"]                     = scale.getValue();
             record[bone_name]["worldLocked"]               = jointRotLocked;
         }
+
+        // the animation travels with the pose so that nothing is lost, including a pose not yet turned into a key
+        if (includeAnimation && mAnimationPanelUi && mAnimationPanelUi->hasKeys() && avatar == getUiSelectedAvatar())
+            record[POSER_ANIMATION_PROJECT_KEY] = mAnimationPanelUi->getProjectData();
 
         std::string fullSavePath =
             gDirUtilp->getExpandedFilename(LL_PATH_USER_SETTINGS, POSE_SAVE_SUBDIRECTORY, poseFileName + POSE_INTERNAL_FORMAT_FILE_EXT);
@@ -1709,6 +1787,10 @@ bool FSFloaterPoser::loadPoseFromXml(LLVOAvatar* avatar, const std::string& pose
                 mPoserAnimator.setRotationIsMirrored(avatar, *poserJoint, mirroredJoint);
             }
 
+            // the pose wins: the animation is put back as saved, but the avatar is left as the pose has just posed it
+            if (loadMethod == ROT_POS_AND_SCALES && mAnimationPanelUi && pose.has(POSER_ANIMATION_PROJECT_KEY) && avatar == getUiSelectedAvatar())
+                mAnimationPanelUi->setProjectData(pose[POSER_ANIMATION_PROJECT_KEY]);
+
             if (version > 6 && !startFromZeroRot && !loadSelective)
                 loadSuccess = mPoserAnimator.loadPosingState(avatar, true, pose);
         }
@@ -2041,6 +2123,7 @@ void FSFloaterPoser::onToggleLoadSavePanel()
     mLoadPosesBtn->setVisible(loadSavePanelExpanded);
     mSavePosesBtn->setVisible(loadSavePanelExpanded);
     mBrowserFolderBtn->setVisible(loadSavePanelExpanded);
+    updateAnimationExportVisibility();
 
     // change the width of the Poser panel for the (dis)appearance of the load/save panel
     S32 currentWidth       = getRect().getWidth();
@@ -2056,6 +2139,60 @@ void FSFloaterPoser::onToggleLoadSavePanel()
 
     if (loadSavePanelExpanded)
         refreshPoseScroll(mPosesScrollList);
+}
+
+void FSFloaterPoser::onToggleAnimationPanel()
+{
+    if (isMinimized())
+        return;
+
+    bool expanded = mToggleAnimationPanelBtn->getValue().asBoolean();
+    if (expanded && !getSavingToBvh())
+    {
+        mToggleAnimationPanelBtn->setToggleState(false);
+        return;
+    }
+    if (expanded == mAnimationPnl->getVisible())
+        return;
+
+    mAnimationPnl->setVisible(expanded);
+    updateAnimationExportVisibility();
+    if (expanded)
+        mAnimationPanelUi->refresh();
+    else
+        mAnimationPanelUi->stopPlayback();
+
+    // The animation row overlaps the button row above it by the layout stack's border
+    constexpr S32 ROW_OVERLAP = 4;
+    S32 heightChange = mAnimationPnl->getRect().getHeight() - ROW_OVERLAP;
+    if (!expanded)
+        heightChange = -heightChange;
+
+    // Floater rects are anchored bottom-left; move down as we grow so the title bar stays put
+    reshape(getRect().getWidth(), getRect().getHeight() + heightChange);
+    translate(0, -heightChange);
+
+    if (expanded)
+        gFloaterView->adjustToFitScreen(this, false);
+}
+
+void FSFloaterPoser::updateAnimationAvailability()
+{
+    const bool allowed = getSavingToBvh();
+    mToggleAnimationPanelBtn->setEnabled(allowed);
+    mToggleAnimationPanelBtn->setToolTip(allowed ? std::string("Show the keyframe timelines")
+                                                 : std::string("Animations need 'Write BVH when saving' ticked (Settings tab)"));
+
+    if (!allowed && mAnimationPnl->getVisible())
+    {
+        mToggleAnimationPanelBtn->setToggleState(false);
+        onToggleAnimationPanel();
+    }
+}
+
+void FSFloaterPoser::updateAnimationExportVisibility()
+{
+    mAnimationExportPnl->setVisible(mAnimationPnl->getVisible() && mPosesLoadSavePnl->getVisible());
 }
 
 void FSFloaterPoser::onToggleMirrorChange()
@@ -3373,6 +3510,88 @@ bool FSFloaterPoser::writePoseAsBvh(llofstream* fileStream, LLVOAvatar* avatar)
     return true;
 }
 
+bool FSFloaterPoser::writeAnimationAsBvh(const std::string& path, LLVOAvatar* avatar, const FSPoseAnimation& animation)
+{
+    const auto* root = mPoserAnimator.getPoserJointByName("mPelvis");
+    if (!avatar || !root)
+        return false;
+
+    try
+    {
+        llofstream file(path.c_str());
+        if (!file.is_open())
+        {
+            LL_WARNS("Poser") << "Unable to save animation to " << path << LL_ENDL;
+            return false;
+        }
+
+        const F32 fps       = animation.getSettings().fps;
+        const S32 intervals = llmax(1, static_cast<S32>(ceilf(animation.getLength() * fps - 0.0001f)));
+
+        std::vector<LLJointData> skeleton;
+        avatar->getJointMatricesAndHierarhy(skeleton);
+
+        file << "HIERARCHY" << std::endl;
+        writeBvhFragment(&file, avatar, root, 0);
+        file << "MOTION" << std::endl;
+        file << "Frames: " << intervals + 2 << std::endl; // the reference frame, then a frame at every interval including the last
+        file << "Frame Time: " << 1.f / fps << std::endl;
+
+        writeFirstFrameOfBvhMotion(&file, avatar, root, skeleton);
+        file << std::endl;
+
+        FSPoseAnimPose pose;
+        for (S32 frame = 0; frame <= intervals; ++frame)
+        {
+            animation.sample(frame / fps, pose);
+            writeBvhAnimationFrame(&file, avatar, root, skeleton, pose);
+            file << std::endl;
+        }
+
+        file.close();
+        return !file.fail();
+    }
+    catch (const std::exception& e)
+    {
+        LL_WARNS("Posing") << "Exception caught writing animation to BVH: " << e.what() << LL_ENDL;
+        return false;
+    }
+}
+
+void FSFloaterPoser::writeBvhAnimationFrame(llofstream* fileStream, LLVOAvatar* avatar, const FSPoserAnimator::FSPoserJoint* joint,
+                                            const std::vector<LLJointData>& skeleton, const FSPoseAnimPose& pose)
+{
+    if (!joint)
+        return;
+
+    // joints the animation doesn't move are zero, the same as the reference frame, so BVH import leaves them to other animations
+    LLVector3 rotation, position;
+    const auto found = pose.find(joint->jointName());
+    if (found != pose.end())
+    {
+        rotation = found->second.rotation;
+        position = found->second.position;
+    }
+
+    switch (joint->boneType())
+    {
+        case WHOLEAVATAR:
+            *fileStream << positionToString(position) + " " + rotationToString(rotation);
+            break;
+
+        case COL_VOLUMES:
+            writeBvhCollisionVolumeMotion(fileStream, avatar, *joint, skeleton, false);
+            break;
+
+        default:
+            *fileStream << " " + rotationToString(rotation);
+            break;
+    }
+
+    for (const std::string& child : joint->bvhChildren())
+        writeBvhAnimationFrame(fileStream, avatar, mPoserAnimator.getPoserJointByName(child), skeleton, pose);
+}
+
 void FSFloaterPoser::writeBvhFragment(llofstream* fileStream, LLVOAvatar* avatar, const FSPoserAnimator::FSPoserJoint* joint, S32 tabStops)
 {
     if (!joint)
@@ -3613,6 +3832,7 @@ bool FSFloaterPoser::getSavingToBvh() const
 
 void FSFloaterPoser::onClickSavingToBvh()
 {
+    updateAnimationAvailability();
     mUnlockPelvisInBvhSaveCbx->setVisible(getSavingToBvh());
     mPoserAnimator.setSavingToBvh(getSavingToBvh());
     refreshTextHighlightingOnJointScrollLists();

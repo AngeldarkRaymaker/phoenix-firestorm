@@ -30,9 +30,13 @@
 
 #include "llfloater.h"
 #include "lltoolmgr.h"
+#include "fsposeranimation.h"
 #include "fsposeranimator.h"
 #include "fsmaniprotatejoint.h"
 
+#include <memory>
+
+class FSPoserAnimationPanel;
 class FSVirtualTrackpad;
 class LLButton;
 class LLCheckBoxCtrl;
@@ -97,7 +101,7 @@ public:
     const FSPoserAnimator::FSPoserJoint* getManipTarget(const std::string& jointName, LLVOAvatar*& avatar);
     void refreshAfterManip();
     // Helper function to encapsualte save logic
-    void doPoseSave(LLVOAvatar* avatar, const std::string& filename);
+    void doPoseSave(LLVOAvatar* avatar, const std::string& filename, bool includeAnimation);
     bool postBuild() override;
     void onOpen(const LLSD& key) override;
     void onClose(bool app_quitting) override;
@@ -240,10 +244,18 @@ public:
     // Pose load/save
     void createUserPoseDirectoryIfNeeded();
     void onToggleLoadSavePanel();
+    /// Shows or hides the keyframe animation panel, resizing the floater to suit.
+    void onToggleAnimationPanel();
+    /// Animations are only made with 'Write BVH when saving' ticked: enables or disables the Animation button to suit, and closes the panel if it's no longer allowed.
+    void updateAnimationAvailability();
+    /// The export settings only have room when both the timelines and the Poses pane are open.
+    void updateAnimationExportVisibility();
     void onClickPoseSave();
+    /// Saves under the typed name, asking to overwrite if needed. The animation goes in the file only if asked (and there is one).
+    void requestPoseSave(bool includeAnimation);
     void onMouseLeaveSavePoseBtn();
     void onPoseFileSelect();
-    bool savePoseToXml(LLVOAvatar* avatar, const std::string& posePath);
+    bool savePoseToXml(LLVOAvatar* avatar, const std::string& posePath, bool includeAnimation = true);
     bool savePoseToBvh(LLVOAvatar* avatar, const std::string& posePath);
     void onClickBrowsePoseCache();
     void onPoseMenuAction(const LLSD& param);
@@ -502,6 +514,25 @@ public:
     bool writePoseAsBvh(llofstream* fileStream, LLVOAvatar* avatar);
 
     /// <summary>
+    /// Writes a keyframed animation as a BVH file, sampled at the animation's frame rate.
+    /// </summary>
+    /// <param name="path">The full path to write.</param>
+    /// <param name="avatar">The avatar that was posed.</param>
+    /// <param name="animation">The animation, whose rotations are from rest.</param>
+    /// <returns>True if the file was written.</returns>
+    /// <remarks>
+    /// The first frame is the all-zero reference frame BVH import compares against, so the motion
+    /// starts one frame (1/FPS seconds) in. BVH cannot hold priority, easing or looping: set those when uploading.
+    /// </remarks>
+    bool writeAnimationAsBvh(const std::string& path, LLVOAvatar* avatar, const FSPoseAnimation& animation);
+
+    /// <summary>
+    /// Writes one frame of a keyframed animation, as the BVH hierarchy lists the joints.
+    /// </summary>
+    void writeBvhAnimationFrame(llofstream* fileStream, LLVOAvatar* avatar, const FSPoserAnimator::FSPoserJoint* joint,
+                                const std::vector<LLJointData>& skeleton, const FSPoseAnimPose& pose);
+
+    /// <summary>
     /// Recursively writes a fragment of a BVH file format representation of the supplied joint, then that joints BVH child(ren).
     /// None of what is written here matters a jot; it's just here so it parses on read.
     /// </summary>
@@ -629,6 +660,7 @@ public:
     LLButton* mToggleVisualManipulators{ nullptr };
     LLButton* mStartStopPosingBtn{ nullptr };
     LLButton* mToggleLoadSavePanelBtn{ nullptr };
+    LLButton* mToggleAnimationPanelBtn{ nullptr };
     LLButton* mBrowserFolderBtn{ nullptr };
     LLButton* mLoadPosesBtn{ nullptr };
     LLButton* mSavePosesBtn{ nullptr };
@@ -664,6 +696,10 @@ public:
     LLPanel* mCollisionVolumesPnl{ nullptr };
     LLPanel* mMarkerSettingsPnl{ nullptr };
     LLPanel* mPosesLoadSavePnl{ nullptr };
+    LLPanel* mAnimationPnl{ nullptr };
+    LLPanel* mAnimationExportPnl{ nullptr };
+    std::unique_ptr<FSPoserAnimationPanel> mAnimationPanelUi;
+    LLHandle<LLView>                       mSaveMenuHandle; ///< the menu asking whether to save the pose alone or with its animation
     LLPanel* mPositionPnl{ nullptr };
     LLPanel* mMoveTabPnl{ nullptr };
     LLPanel* mTrackballButtonPnl{ nullptr };
